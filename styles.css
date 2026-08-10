@@ -122,6 +122,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .cart-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .cart-title h2 { margin: 0; font-size: 14px; }
 .cart-title button { border: 0; background: none; color: var(--v900); }
+.cart-title .remove-item { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; padding: 4px; border-radius: 6px; }
+.cart-title .remove-item svg { width: 19px; height: 19px; }
+.cart-title .remove-item:active { background: var(--v100); }
 .cart-desc { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 16px; }
 .cart-variant { margin: 4px 0 0; color: var(--v900); font-size: 11px; font-weight: 600; }
 .cart-row-footer { margin-top: auto; padding-top: 8px; display: flex; align-items: flex-end; justify-content: space-between; }
@@ -147,7 +150,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .sheet-actions { display: flex; gap: 12px; margin-top: 20px; }
 .sheet-actions .stepper { height: 44px; min-width: 120px; }
 .sheet-actions .primary { height: 44px; flex: 1; }
-.variant-sheet { padding: 0 0 max(12px, env(safe-area-inset-bottom)); }
+.variant-sheet { padding: 0 0 max(12px, env(safe-area-inset-bottom)); will-change: transform; touch-action: pan-y; }
 .variant-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 14px; border-bottom: 1px solid var(--line); background: white; }
 .variant-head > div { min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
 .variant-head h2 { margin: 0; font-size: 17px; line-height: 22px; }
@@ -165,6 +168,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .variant-actions { position: sticky; bottom: 0; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; padding: 12px 18px 0; border-top: 1px solid var(--line); background: white; }
 .variant-actions .stepper, .variant-actions .primary { width: 100%; height: 44px; }
 .variant-actions .primary:disabled { border-color: var(--b200, #bdbdbd); background: var(--b100, #eeeeee); color: var(--b200, #9e9e9e); }
+.detail-variants { margin: 18px -16px 0; border-top: 1px solid var(--line); }
+.detail-variants h3 { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 14px 18px 4px; font-size: 14px; }
+.detail-variants h3 span { color: var(--v900); font-size: 10px; font-weight: 600; }
+.detail-variants .variant-list { padding-bottom: 0; }
 .filter-sheet { padding: 22px 20px max(20px, env(safe-area-inset-bottom)); }
 .filter-sheet::before { content: ''; display: block; width: 48px; height: 5px; margin: -10px auto 18px; border-radius: 5px; background: var(--line); }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }

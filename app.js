@@ -57,13 +57,18 @@ function icon(name) {
     filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg>',
     chevronUp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 15 6-6 6 6"/></svg>',
     chevronDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>',
-    cart: '🛒', list: '☷', back: '←', next: '›', close: '×'
+    cart: '🛒', list: '☷', back: '←', next: '›', close: '×',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>'
   };
   return icons[name] || '';
 }
 
 function setCart(id, quantity) {
   if (quantity <= 0) { delete state.cart[id]; delete state.cartVariants[id]; } else state.cart[id] = quantity;
+  if (state.view === 'cart' && cartCount() === 0) {
+    goMenu();
+    return;
+  }
   render();
 }
 
@@ -78,19 +83,42 @@ function openVariants(id) {
 
 function chooseVariant(id) {
   state.selectedVariantId = id;
-  renderOverlay();
+  document.querySelectorAll('.variant-option').forEach(option => {
+    const selected = option.dataset.variantId === id;
+    option.classList.toggle('selected', selected);
+    option.setAttribute('aria-checked', String(selected));
+  });
+  updateVariantAction();
+}
+
+function changeVariantQuantity(change) {
+  state.sheetQuantity = Math.max(1, state.sheetQuantity + change);
+  const quantity = document.querySelector('[data-variant-quantity]');
+  if (quantity) quantity.textContent = state.sheetQuantity;
+  updateVariantAction();
+}
+
+function updateVariantAction() {
+  const item = state.variantItem || state.selected;
+  const chosen = item?.variants?.find(variant => variant.id === state.selectedVariantId);
+  const action = document.querySelector('[data-variant-add]');
+  if (!action) return;
+  action.disabled = !chosen;
+  action.textContent = chosen ? `Add item · ${money(chosen.price * state.sheetQuantity)}` : 'Select an option';
 }
 
 function addSelectedVariant() {
-  if (!state.variantItem || !state.selectedVariantId) return;
-  state.cartVariants[state.variantItem.id] = state.selectedVariantId;
-  state.cart[state.variantItem.id] = state.sheetQuantity;
+  const item = state.variantItem || state.selected;
+  if (!item || !state.selectedVariantId) return;
+  state.cartVariants[item.id] = state.selectedVariantId;
+  state.cart[item.id] = state.sheetQuantity;
   closeOverlay();
   render();
 }
 
 function openItem(id) {
   state.selected = menu.find(item => item.id === id);
+  state.selectedVariantId = state.cartVariants[id] || null;
   state.sheetQuantity = state.cart[id] || 1;
   renderOverlay();
   history.pushState({ sheet: true }, '');
@@ -206,7 +234,7 @@ function menuView() {
 }
 
 function cartRow(item) {
-  return `<article class="cart-row"><img src="${item.image}" alt="${item.name}"><div class="cart-info"><div class="cart-title"><div><h2>${item.name}</h2>${item.variant ? `<p class="cart-variant">${item.variant.name} · ${item.variant.detail}</p>` : ''}<p class="cart-desc">${item.description}</p></div><button aria-label="Remove ${item.name}" onclick="setCart('${item.id}',0)">⌫</button></div><div class="cart-row-footer"><span class="price">${money(item.price * item.quantity)}</span>${stepper(item.id,item.quantity)}</div></div></article>`;
+  return `<article class="cart-row"><img src="${item.image}" alt="${item.name}"><div class="cart-info"><div class="cart-title"><div><h2>${item.name}</h2>${item.variant ? `<p class="cart-variant">${item.variant.name} · ${item.variant.detail}</p>` : ''}<p class="cart-desc">${item.description}</p></div><button class="remove-item" aria-label="Delete ${item.name} from cart" onclick="setCart('${item.id}',0)">${icon('trash')}</button></div><div class="cart-row-footer"><span class="price">${money(item.price * item.quantity)}</span>${stepper(item.id,item.quantity)}</div></div></article>`;
 }
 
 function cartView() {
@@ -340,10 +368,12 @@ function renderOverlay() {
   if (state.variantItem) {
     const item = state.variantItem;
     const chosen = item.variants.find(variant => variant.id === state.selectedVariantId);
-    root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet variant-sheet" role="dialog" aria-modal="true" aria-labelledby="variant-title"><div class="variant-head"><div><span class="diet ${item.type === 'nonveg' ? 'nonveg' : ''}"><span></span></span><div><h2 id="variant-title">${item.name}</h2><p>Choose one option</p></div></div><button class="clear" aria-label="Close options" onclick="closeOverlay()">×</button></div><div class="variant-list">${item.variants.map(variant => `<button class="variant-option ${state.selectedVariantId === variant.id ? 'selected' : ''}" role="radio" aria-checked="${state.selectedVariantId === variant.id}" onclick="chooseVariant('${variant.id}')"><span class="radio-dot"></span><span class="variant-copy"><b>${variant.name}</b><small>${variant.detail}</small></span><strong>${money(variant.price)}</strong></button>`).join('')}</div><div class="variant-actions"><div class="stepper"><button onclick="state.sheetQuantity=Math.max(1,state.sheetQuantity-1);renderOverlay()">−</button><b>${state.sheetQuantity}</b><button onclick="state.sheetQuantity++;renderOverlay()">+</button></div><button class="primary" ${chosen ? '' : 'disabled'} onclick="addSelectedVariant()">${chosen ? `Add item · ${money(chosen.price * state.sheetQuantity)}` : 'Select an option'}</button></div></section></div>`;
+    root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet variant-sheet" role="dialog" aria-modal="true" aria-labelledby="variant-title"><div class="variant-head"><div><span class="diet ${item.type === 'nonveg' ? 'nonveg' : ''}"><span></span></span><div><h2 id="variant-title">${item.name}</h2><p>Choose one option</p></div></div><button class="clear" aria-label="Close options" onclick="closeOverlay()">×</button></div><div class="variant-list">${item.variants.map(variant => `<button class="variant-option ${state.selectedVariantId === variant.id ? 'selected' : ''}" data-variant-id="${variant.id}" role="radio" aria-checked="${state.selectedVariantId === variant.id}" onclick="chooseVariant('${variant.id}')"><span class="radio-dot"></span><span class="variant-copy"><b>${variant.name}</b><small>${variant.detail}</small></span><strong>${money(variant.price)}</strong></button>`).join('')}</div><div class="variant-actions"><div class="stepper"><button onclick="changeVariantQuantity(-1)">−</button><b data-variant-quantity>${state.sheetQuantity}</b><button onclick="changeVariantQuantity(1)">+</button></div><button class="primary" data-variant-add ${chosen ? '' : 'disabled'} onclick="addSelectedVariant()">${chosen ? `Add item · ${money(chosen.price * state.sheetQuantity)}` : 'Select an option'}</button></div></section></div>`;
   } else if (state.selected) {
     const item = state.selected;
-    root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet" role="dialog" aria-modal="true"><button class="sheet-close" aria-label="Close item details" onclick="closeOverlay()">×</button><img class="sheet-image" src="${item.image}" alt="${item.name}"><div class="sheet-head"><div><span class="diet ${item.type === 'nonveg' ? 'nonveg' : ''}"><span></span></span><h2>${item.name}</h2><strong>${money(item.price)}</strong></div></div><p>${item.description}</p><div class="sheet-actions"><div class="stepper"><button onclick="state.sheetQuantity=Math.max(1,state.sheetQuantity-1);renderOverlay()">−</button><b>${state.sheetQuantity}</b><button onclick="state.sheetQuantity++;renderOverlay()">+</button></div><button class="primary" onclick="${item.variants?.length > 1 ? `openVariants('${item.id}')` : `setCart('${item.id}',state.sheetQuantity);closeOverlay()`}">${item.variants?.length > 1 ? 'Choose option' : 'Add to cart'}</button></div></section></div>`;
+    const chosen = item.variants?.find(variant => variant.id === state.selectedVariantId);
+    const variants = item.variants?.length > 1 ? `<section class="detail-variants"><h3>Choose an option <span>Required</span></h3><div class="variant-list">${item.variants.map(variant => `<button class="variant-option ${state.selectedVariantId === variant.id ? 'selected' : ''}" data-variant-id="${variant.id}" role="radio" aria-checked="${state.selectedVariantId === variant.id}" onclick="chooseVariant('${variant.id}')"><span class="radio-dot"></span><span class="variant-copy"><b>${variant.name}</b><small>${variant.detail}</small></span><strong>${money(variant.price)}</strong></button>`).join('')}</div></section>` : '';
+    root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet" role="dialog" aria-modal="true"><button class="sheet-close" aria-label="Close item details" onclick="closeOverlay()">×</button><img class="sheet-image" src="${item.image}" alt="${item.name}"><div class="sheet-head"><div><span class="diet ${item.type === 'nonveg' ? 'nonveg' : ''}"><span></span></span><h2>${item.name}</h2><strong>${money(item.price)}</strong></div></div><p>${item.description}</p>${variants}<div class="sheet-actions"><div class="stepper"><button onclick="${item.variants?.length > 1 ? 'changeVariantQuantity(-1)' : 'state.sheetQuantity=Math.max(1,state.sheetQuantity-1);renderOverlay()'}">−</button><b ${item.variants?.length > 1 ? 'data-variant-quantity' : ''}>${state.sheetQuantity}</b><button onclick="${item.variants?.length > 1 ? 'changeVariantQuantity(1)' : 'state.sheetQuantity++;renderOverlay()'}">+</button></div><button class="primary" ${item.variants?.length > 1 ? `data-variant-add ${chosen ? '' : 'disabled'} onclick="addSelectedVariant()"` : `onclick="setCart('${item.id}',state.sheetQuantity);closeOverlay()"`}>${item.variants?.length > 1 ? (chosen ? `Add item · ${money(chosen.price * state.sheetQuantity)}` : 'Select an option') : 'Add to cart'}</button></div></section></div>`;
   } else if (state.filterOpen) {
     const matches = menu.filter(item => (!state.filterType || item.type === state.filterType)).length;
     root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-title"><div class="filter-head"><h2 id="filter-title">Sort &amp; filter</h2><button class="clear" aria-label="Close filters" onclick="closeOverlay()">×</button></div><h3>Preference</h3><div class="filter-options"><button class="${state.filterType === null ? 'selected' : ''}" onclick="setPreference(null)">All</button><button class="veg-choice ${state.filterType === 'veg' ? 'selected' : ''}" onclick="setPreference('veg')">▣ Veg</button><button class="${state.filterType === 'nonveg' ? 'selected' : ''}" onclick="setPreference('nonveg')">▣ Non-veg</button></div><h3>Price</h3><div class="filter-options"><button class="${state.sortOrder === 'recommended' ? 'selected' : ''}" onclick="setSort('recommended')">Recommended</button><button class="${state.sortOrder === 'low' ? 'selected' : ''}" onclick="setSort('low')">Low → High</button><button class="${state.sortOrder === 'high' ? 'selected' : ''}" onclick="setSort('high')">High → Low</button></div><p class="match-count">✓ ${matches} dishes match your filters</p><div class="filter-actions"><button class="secondary" onclick="resetFilters()">Reset</button><button class="primary" onclick="applyFilters()">Apply</button></div></section></div>`;
