@@ -35,6 +35,7 @@ const state = {
   instruction: '',
   guestName: '',
   orderNumber: null,
+  hasActiveOrder: false,
   orderStatus: 'PENDING',
   placedItems: [],
   placedSubtotal: 0,
@@ -215,8 +216,9 @@ function menuView() {
   const visibleItems = priceSorted ? [...filtered].sort((a, b) => state.sortOrder === 'low' ? a.price - b.price : b.price - a.price) : filtered;
   const categories = priceSorted ? ['Filtered dishes'] : [...new Set(visibleItems.map(item => item.category))];
   const activeFilter = state.filterType || priceSorted;
+  const status = state.hasActiveOrder ? orderStatusContent() : null;
   const filterButton = (className, iconOnly = false) => `<button class="${className} ${activeFilter ? 'active' : ''}" aria-label="Filter menu" onclick="openFilters()">${icon('filter')}${iconOnly ? '' : '<span>Filter</span>'}${activeFilter ? '<i></i>' : ''}</button>`;
-  return `<div class="app-shell ${cartCount() ? 'with-cart' : ''}">
+  return `<div class="app-shell ${cartCount() ? 'with-cart' : ''} ${state.hasActiveOrder ? 'with-order' : ''}">
     <div class="animated-logo" aria-hidden="true"><span class="animated-logo-icon"><img src="assets/logo-new.png" alt=""></span><span class="animated-logo-wordmark"><img src="assets/logo-new.png" alt=""></span></div>
     <section class="hero"><div class="hero-copy"><img class="hero-logo" src="assets/logo-new.png" alt="DigiStay"><h1>Good afternoon,<br>Enjoy your stay!</h1><p>Order from our restaurant and bars, delivered fast to your room.</p></div></section>
     <div class="search-wrap"><label class="search">${icon('search')}<input aria-label="Search dishes" placeholder="Search dishes, cuisines and more" value="${state.query}" oninput="state.query=this.value;render()">${state.query ? `<button class="clear" onclick="state.query='';render()">×</button>` : ''}</label>${filterButton('search-filter', true)}</div>
@@ -228,7 +230,8 @@ function menuView() {
       const collapsed = !priceSorted && state.collapsedCategories.has(category);
       return `<section class="section ${collapsed ? 'is-collapsed' : ''} ${priceSorted ? 'is-filtered' : ''}" id="category-${index}" data-label="${label}">${!priceSorted ? `<button class="category-separator" aria-expanded="${!collapsed}" onclick="toggleCategory(event,'${category}')"><b>${label}</b>${icon(collapsed ? 'chevronDown' : 'chevronUp')}</button>` : ''}<div class="grid">${items.map(dishCard).join('')}</div></section>`;
     }).join('') : '<section class="section"><p>No dishes found.</p></section>'}
-    ${state.categoriesOpen ? '' : `<button class="items-fab ${cartCount() ? 'above-cart' : ''}" onclick="openCategories()">${icon('list')}<br>Items</button>`}
+    ${state.categoriesOpen ? '' : `<button class="items-fab ${cartCount() ? 'above-cart' : ''} ${state.hasActiveOrder ? 'above-order' : ''}" onclick="openCategories()">${icon('list')}<br>Items</button>`}
+    ${state.hasActiveOrder ? `<div class="order-tracker ${cartCount() ? 'above-cart' : ''}"><button onclick="goOrder()"><span class="order-tracker-icon ${status.tone}">${status.symbol}</span><span class="order-tracker-copy"><small>Current order</small><b>${status.label}</b></span><span class="order-tracker-action">${state.orderStatus === 'DELIVERED' ? 'View order' : 'Track order'} ${icon('next')}</span></button></div>` : ''}
     ${cartCount() ? `<div class="cart-dock"><button onclick="goCart()"><span class="cart-dock-left"><span class="cart-icon">${icon('cart')}<span class="badge">${cartCount()}</span></span>View cart</span><span>${icon('next')}</span></button></div>` : ''}
   </div>`;
 }
@@ -359,9 +362,10 @@ function setupStickySearch() {
 
 function goCart() { state.view = 'cart'; history.pushState({ view: 'cart' }, ''); window.scrollTo(0,0); render(); }
 function goMenu() { state.view = 'menu'; window.scrollTo(0,0); render(); }
+function goOrder() { state.view = 'order'; history.pushState({ view: 'order' }, ''); window.scrollTo(0,0); render(); }
 function setOrderStatus(status) { state.orderStatus = status; render(); }
 function finishOrderFlow() { state.cart = {}; state.view = 'menu'; window.scrollTo(0,0); render(); }
-function cancelSampleOrder() { state.cart = {}; state.view = 'menu'; window.scrollTo(0,0); render(); }
+function cancelSampleOrder() { state.cart = {}; state.hasActiveOrder = false; state.view = 'menu'; window.scrollTo(0,0); render(); }
 
 function renderOverlay() {
   const root = document.getElementById('overlay-root');
@@ -382,7 +386,7 @@ function renderOverlay() {
     const counts = visibleMenu.reduce((acc,item) => ({...acc,[item.category]:(acc[item.category]||0)+1}),{});
     root.innerHTML = `<div class="category-backdrop" onclick="if(event.target===this)closeOverlay()"><section class="category-popover ${cartCount() ? 'above-cart' : ''}" role="dialog" aria-modal="true" aria-label="All menu categories" onclick="event.stopPropagation()"><div class="category-popover-head"><h2>All items</h2><button class="clear" aria-label="Close categories" onclick="closeOverlay()">×</button></div><div class="category-popover-list">${Object.entries(counts).map(([name,count],i)=>`<button onclick="closeOverlay();document.getElementById('category-${i}')?.scrollIntoView({behavior:'smooth',block:'start'})"><span>${i===0?'Recommended for you':name}</span><span>${count}</span></button>`).join('')}</div></section></div>`;
   } else if (state.checkoutOpen) {
-    root.innerHTML = `<div class="backdrop"><section class="modal-card" role="dialog" aria-modal="true"><h2>Complete your order</h2><div class="field"><label>Room</label><div class="readonly">Room 301</div></div><div class="field"><label for="guest-name">Your name</label><input id="guest-name" value="${state.guestName}" placeholder="Enter your name" oninput="state.guestName=this.value"></div><div class="modal-actions"><button class="secondary" onclick="closeOverlay()">Cancel</button><button class="primary" onclick="placeOrder()">Place order</button></div></section></div>`;
+    root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet checkout-sheet" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><h2 id="checkout-title">Complete your order</h2><p class="checkout-sheet-copy">Confirm your delivery details before placing the order.</p><div class="field"><label>Room</label><div class="readonly">Room 301</div></div><div class="field"><label for="guest-name">Your name</label><input id="guest-name" value="${state.guestName}" placeholder="Enter your name" oninput="state.guestName=this.value"></div><div class="modal-actions"><button class="secondary" onclick="closeOverlay()">Cancel</button><button class="primary" onclick="placeOrder()">Place order</button></div></section></div>`;
   }
   requestAnimationFrame(setupSheetGesture);
 }
@@ -429,6 +433,7 @@ function placeOrder() {
   state.placedTax = tax();
   state.placedTotal = total();
   state.placedAt = new Date();
+  state.hasActiveOrder = true;
   state.orderStatus = 'PENDING';
   state.checkoutOpen = false;
   state.view = 'order';
