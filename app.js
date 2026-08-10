@@ -116,9 +116,14 @@ function applyFilters() {
   render();
 }
 
-function toggleCategory(category) {
-  state.collapsedCategories.has(category) ? state.collapsedCategories.delete(category) : state.collapsedCategories.add(category);
-  render();
+function toggleCategory(event, category) {
+  const section = event.currentTarget.closest('.section');
+  const collapsed = !section.classList.contains('is-collapsed');
+  if (collapsed) state.collapsedCategories.add(category); else state.collapsedCategories.delete(category);
+  section.classList.toggle('is-collapsed', collapsed);
+  event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
+  const currentIcon = event.currentTarget.querySelector('svg');
+  if (currentIcon) currentIcon.outerHTML = icon(collapsed ? 'chevronDown' : 'chevronUp');
 }
 
 window.addEventListener('popstate', () => {
@@ -165,7 +170,7 @@ function menuView() {
       const label = priceSorted ? 'Filtered dishes' : index === 0 ? 'Recommended for you' : category;
       const items = priceSorted ? visibleItems : visibleItems.filter(item => item.category === category);
       const collapsed = !priceSorted && state.collapsedCategories.has(category);
-      return `<section class="section ${collapsed ? 'is-collapsed' : ''} ${priceSorted ? 'is-filtered' : ''}" id="category-${index}" data-label="${label}">${!priceSorted ? `<button class="category-separator" aria-expanded="${!collapsed}" onclick="toggleCategory('${category}')"><b>${label}</b>${icon(collapsed ? 'chevronDown' : 'chevronUp')}</button>` : ''}${collapsed ? '' : `<div class="grid">${items.map(dishCard).join('')}</div>`}</section>`;
+      return `<section class="section ${collapsed ? 'is-collapsed' : ''} ${priceSorted ? 'is-filtered' : ''}" id="category-${index}" data-label="${label}">${!priceSorted ? `<button class="category-separator" aria-expanded="${!collapsed}" onclick="toggleCategory(event,'${category}')"><b>${label}</b>${icon(collapsed ? 'chevronDown' : 'chevronUp')}</button>` : ''}<div class="grid">${items.map(dishCard).join('')}</div></section>`;
     }).join('') : '<section class="section"><p>No dishes found.</p></section>'}
     ${state.categoriesOpen ? '' : `<button class="items-fab ${cartCount() ? 'above-cart' : ''}" onclick="openCategories()">${icon('list')}<br>Items</button>`}
     ${cartCount() ? `<div class="cart-dock"><button onclick="goCart()"><span class="cart-dock-left"><span class="cart-icon">${icon('cart')}<span class="badge">${cartCount()}</span></span>View cart</span><span>${icon('next')}</span></button></div>` : ''}

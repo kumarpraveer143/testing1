@@ -60,6 +60,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .section .grid { padding: 12px; background: white; }
 .section.is-collapsed { margin-top: 6px; margin-bottom: 6px; }
 .section.is-collapsed .category-separator { border-bottom: 0; background: var(--surface); }
+.section.is-collapsed .grid { display: none; }
 .section.is-filtered { border: 0; background: white; box-shadow: none; }
 .section.is-filtered .grid { padding: 0; }
 .link { border: 0; background: none; color: var(--link); font-size: 12px; font-weight: 500; }
