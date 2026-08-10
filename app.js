@@ -1,13 +1,13 @@
 const menu = [
   { id: 'idly', name: 'Idly', description: 'Soft steamed rice cakes served with chutney.', price: 180, image: 'assets/food-image-1.png', type: 'veg', category: 'Recommended' },
   { id: 'emadashi', name: 'Emadashi', description: 'A comforting chef special with seasonal vegetables.', price: 230, image: 'assets/food-image-2.png', type: 'veg', category: 'Recommended' },
-  { id: 'butter-chicken', name: 'Butter Chicken', description: 'Tender pieces of chicken simmered slowly in a rich, creamy tomato and butter gravy, finished with aromatic spices, fresh coriander, a touch of fenugreek, and served as a comforting in-room dining favourite.', price: 350, image: 'assets/food-image-3.png', type: 'nonveg', category: 'Recommended' },
+  { id: 'butter-chicken', name: 'Butter Chicken', description: 'Tender pieces of chicken simmered slowly in a rich, creamy tomato and butter gravy, finished with aromatic spices, fresh coriander, a touch of fenugreek, and served as a comforting in-room dining favourite.', price: 350, image: 'assets/food-image-3.png', type: 'nonveg', category: 'Recommended', variants: [{ id: 'half', name: 'Half', detail: 'Serves 1–2', price: 350 }, { id: 'full', name: 'Full', detail: 'Serves 2–3', price: 590 }] },
   { id: 'kebab', name: 'Shivam Finger Kabab', description: 'Char-grilled kebabs with mint yoghurt.', price: 350, image: 'assets/pizza.png', type: 'nonveg', category: 'Recommended' },
   { id: 'paneer-tikka', name: 'Paneer Tikka', description: 'Cottage-cheese cubes marinated with yoghurt and spices, then char-grilled with peppers and onions.', price: 260, image: 'assets/food-image-2.png', type: 'veg', category: 'Starters' },
   { id: 'chicken-lollipop', name: 'Chicken Lollipop', description: 'Crispy chicken wings tossed in a tangy chilli-garlic sauce and served with a cooling dip.', price: 295, image: 'assets/food-image-3.png', type: 'nonveg', category: 'Starters' },
   { id: 'pasta', name: 'Creamy Alfredo Pasta', description: 'Penne pasta folded through a smooth parmesan cream sauce with herbs and seasonal vegetables.', price: 290, image: 'assets/food-image-2.png', type: 'veg', category: 'Pasta' },
   { id: 'arrabbiata', name: 'Penne Arrabbiata', description: 'Penne pasta in a lively tomato, garlic and chilli sauce finished with fresh basil.', price: 275, image: 'assets/food-image-3.png', type: 'veg', category: 'Pasta' },
-  { id: 'pizza', name: 'Garden Vegetable Pizza', description: 'Crisp vegetables, mozzarella and tomato sauce baked over a hand-stretched base.', price: 320, image: 'assets/pizza.png', type: 'veg', category: 'Main Course' },
+  { id: 'pizza', name: 'Garden Vegetable Pizza', description: 'Crisp vegetables, mozzarella and tomato sauce baked over a hand-stretched base.', price: 320, image: 'assets/pizza.png', type: 'veg', category: 'Main Course', variants: [{ id: 'regular', name: 'Regular', detail: '7 inch', price: 320 }, { id: 'medium', name: 'Medium', detail: '10 inch', price: 430 }, { id: 'large', name: 'Large', detail: '12 inch', price: 520 }] },
   { id: 'biryani', name: 'Hyderabadi Chicken Biryani', description: 'Aromatic basmati rice layered with spiced chicken, fried onions, mint and saffron.', price: 390, image: 'assets/food-image-1.png', type: 'nonveg', category: 'Main Course' },
   { id: 'dal-makhani', name: 'Dal Makhani', description: 'Black lentils slow-cooked overnight with tomato, butter and a gentle blend of spices.', price: 245, image: 'assets/food-image-2.png', type: 'veg', category: 'Main Course' },
   { id: 'gulab-jamun', name: 'Gulab Jamun', description: 'Warm milk-solid dumplings soaked in cardamom and rose-scented sugar syrup.', price: 140, image: 'assets/food-image-1.png', type: 'veg', category: 'Desserts' },
@@ -23,6 +23,9 @@ const state = {
   cart: {},
   selected: null,
   sheetQuantity: 1,
+  variantItem: null,
+  selectedVariantId: null,
+  cartVariants: {},
   categoriesOpen: false,
   filterOpen: false,
   filterType: null,
@@ -41,7 +44,8 @@ const state = {
 };
 
 const money = value => `₹${Number(value).toFixed(2)}`;
-const cartItems = () => menu.filter(item => state.cart[item.id]).map(item => ({ ...item, quantity: state.cart[item.id] }));
+const selectedVariant = item => item.variants?.find(variant => variant.id === state.cartVariants[item.id]);
+const cartItems = () => menu.filter(item => state.cart[item.id]).map(item => ({ ...item, price: selectedVariant(item)?.price ?? item.price, variant: selectedVariant(item), quantity: state.cart[item.id] }));
 const cartCount = () => cartItems().reduce((sum, item) => sum + item.quantity, 0);
 const subtotal = () => cartItems().reduce((sum, item) => sum + item.price * item.quantity, 0);
 const tax = () => subtotal() * .05;
@@ -59,7 +63,29 @@ function icon(name) {
 }
 
 function setCart(id, quantity) {
-  if (quantity <= 0) delete state.cart[id]; else state.cart[id] = quantity;
+  if (quantity <= 0) { delete state.cart[id]; delete state.cartVariants[id]; } else state.cart[id] = quantity;
+  render();
+}
+
+function openVariants(id) {
+  state.selected = null;
+  state.variantItem = menu.find(item => item.id === id);
+  state.selectedVariantId = state.cartVariants[id] || null;
+  state.sheetQuantity = state.cart[id] || 1;
+  renderOverlay();
+  if (!history.state?.sheet) history.pushState({ sheet: true }, '');
+}
+
+function chooseVariant(id) {
+  state.selectedVariantId = id;
+  renderOverlay();
+}
+
+function addSelectedVariant() {
+  if (!state.variantItem || !state.selectedVariantId) return;
+  state.cartVariants[state.variantItem.id] = state.selectedVariantId;
+  state.cart[state.variantItem.id] = state.sheetQuantity;
+  closeOverlay();
   render();
 }
 
@@ -74,6 +100,8 @@ function closeOverlay(fromHistory = false) {
   const hadCategoriesOpen = state.categoriesOpen;
   const hadFilterOpen = state.filterOpen;
   state.selected = null;
+  state.variantItem = null;
+  state.selectedVariantId = null;
   state.categoriesOpen = false;
   state.filterOpen = false;
   state.checkoutOpen = false;
@@ -127,7 +155,7 @@ function toggleCategory(event, category) {
 }
 
 window.addEventListener('popstate', () => {
-  if (state.selected || state.categoriesOpen || state.filterOpen || state.checkoutOpen) closeOverlay(true);
+  if (state.selected || state.variantItem || state.categoriesOpen || state.filterOpen || state.checkoutOpen) closeOverlay(true);
   else if (state.view !== 'menu') { state.view = 'menu'; render(); }
 });
 
@@ -145,7 +173,7 @@ function dishCard(item) {
     <div class="dish-image">
       <img src="${item.image}" alt="${item.name}">
     </div>
-    <div class="dish-control" data-cart-control>${quantity ? stepper(item.id, quantity) : `<button class="add" onclick="event.stopPropagation();setCart('${item.id}',1)">ADD</button>`}</div>
+    <div class="dish-control" data-cart-control>${quantity ? stepper(item.id, quantity) : `<button class="add" onclick="event.stopPropagation();${item.variants?.length > 1 ? `openVariants('${item.id}')` : `setCart('${item.id}',1)`}">ADD</button>`}</div>
   </article>`;
 }
 
@@ -178,7 +206,7 @@ function menuView() {
 }
 
 function cartRow(item) {
-  return `<article class="cart-row"><img src="${item.image}" alt="${item.name}"><div class="cart-info"><div class="cart-title"><div><h2>${item.name}</h2><p class="cart-desc">${item.description}</p></div><button aria-label="Remove ${item.name}" onclick="setCart('${item.id}',0)">⌫</button></div><div class="cart-row-footer"><span class="price">${money(item.price * item.quantity)}</span>${stepper(item.id,item.quantity)}</div></div></article>`;
+  return `<article class="cart-row"><img src="${item.image}" alt="${item.name}"><div class="cart-info"><div class="cart-title"><div><h2>${item.name}</h2>${item.variant ? `<p class="cart-variant">${item.variant.name} · ${item.variant.detail}</p>` : ''}<p class="cart-desc">${item.description}</p></div><button aria-label="Remove ${item.name}" onclick="setCart('${item.id}',0)">⌫</button></div><div class="cart-row-footer"><span class="price">${money(item.price * item.quantity)}</span>${stepper(item.id,item.quantity)}</div></div></article>`;
 }
 
 function cartView() {
@@ -215,7 +243,7 @@ function orderSummaryView() {
         <button class="${state.orderStatus === 'DELIVERED' ? 'active' : ''}" onclick="setOrderStatus('DELIVERED')">Delivered</button>
       </nav>
       <section class="order-detail-card">
-        ${state.placedItems.map(item => `<div class="order-item"><div><div class="order-item-name"><span class="diet ${item.type === 'nonveg' ? 'nonveg' : ''}"><span></span></span><b>${item.quantity} X ${item.name}</b></div><small>Regular</small></div><strong>${money(item.price * item.quantity)}</strong></div>`).join('')}
+        ${state.placedItems.map(item => `<div class="order-item"><div><div class="order-item-name"><span class="diet ${item.type === 'nonveg' ? 'nonveg' : ''}"><span></span></span><b>${item.quantity} X ${item.name}</b></div><small>${item.variant ? `${item.variant.name} · ${item.variant.detail}` : 'Regular'}</small></div><strong>${money(item.price * item.quantity)}</strong></div>`).join('')}
         <div class="order-amount-row"><span>Total</span><b>${money(state.placedSubtotal)}</b></div>
         <div class="order-amount-row"><span>Tax</span><b>${money(state.placedTax)}</b></div>
         <div class="order-amount-row payable"><span>Amount Payable</span><b>${money(state.placedTotal)}</b></div>
@@ -309,9 +337,13 @@ function cancelSampleOrder() { state.cart = {}; state.view = 'menu'; window.scro
 
 function renderOverlay() {
   const root = document.getElementById('overlay-root');
-  if (state.selected) {
+  if (state.variantItem) {
+    const item = state.variantItem;
+    const chosen = item.variants.find(variant => variant.id === state.selectedVariantId);
+    root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet variant-sheet" role="dialog" aria-modal="true" aria-labelledby="variant-title"><div class="variant-head"><div><span class="diet ${item.type === 'nonveg' ? 'nonveg' : ''}"><span></span></span><div><h2 id="variant-title">${item.name}</h2><p>Choose one option</p></div></div><button class="clear" aria-label="Close options" onclick="closeOverlay()">×</button></div><div class="variant-list">${item.variants.map(variant => `<button class="variant-option ${state.selectedVariantId === variant.id ? 'selected' : ''}" role="radio" aria-checked="${state.selectedVariantId === variant.id}" onclick="chooseVariant('${variant.id}')"><span class="radio-dot"></span><span class="variant-copy"><b>${variant.name}</b><small>${variant.detail}</small></span><strong>${money(variant.price)}</strong></button>`).join('')}</div><div class="variant-actions"><div class="stepper"><button onclick="state.sheetQuantity=Math.max(1,state.sheetQuantity-1);renderOverlay()">−</button><b>${state.sheetQuantity}</b><button onclick="state.sheetQuantity++;renderOverlay()">+</button></div><button class="primary" ${chosen ? '' : 'disabled'} onclick="addSelectedVariant()">${chosen ? `Add item · ${money(chosen.price * state.sheetQuantity)}` : 'Select an option'}</button></div></section></div>`;
+  } else if (state.selected) {
     const item = state.selected;
-    root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet" role="dialog" aria-modal="true"><button class="sheet-close" aria-label="Close item details" onclick="closeOverlay()">×</button><img class="sheet-image" src="${item.image}" alt="${item.name}"><div class="sheet-head"><div><span class="diet ${item.type === 'nonveg' ? 'nonveg' : ''}"><span></span></span><h2>${item.name}</h2><strong>${money(item.price)}</strong></div></div><p>${item.description}</p><div class="sheet-actions"><div class="stepper"><button onclick="state.sheetQuantity=Math.max(1,state.sheetQuantity-1);renderOverlay()">−</button><b>${state.sheetQuantity}</b><button onclick="state.sheetQuantity++;renderOverlay()">+</button></div><button class="primary" onclick="setCart('${item.id}',state.sheetQuantity);closeOverlay()">Add to cart</button></div></section></div>`;
+    root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet" role="dialog" aria-modal="true"><button class="sheet-close" aria-label="Close item details" onclick="closeOverlay()">×</button><img class="sheet-image" src="${item.image}" alt="${item.name}"><div class="sheet-head"><div><span class="diet ${item.type === 'nonveg' ? 'nonveg' : ''}"><span></span></span><h2>${item.name}</h2><strong>${money(item.price)}</strong></div></div><p>${item.description}</p><div class="sheet-actions"><div class="stepper"><button onclick="state.sheetQuantity=Math.max(1,state.sheetQuantity-1);renderOverlay()">−</button><b>${state.sheetQuantity}</b><button onclick="state.sheetQuantity++;renderOverlay()">+</button></div><button class="primary" onclick="${item.variants?.length > 1 ? `openVariants('${item.id}')` : `setCart('${item.id}',state.sheetQuantity);closeOverlay()`}">${item.variants?.length > 1 ? 'Choose option' : 'Add to cart'}</button></div></section></div>`;
   } else if (state.filterOpen) {
     const matches = menu.filter(item => (!state.filterType || item.type === state.filterType)).length;
     root.innerHTML = `<div class="backdrop" onclick="if(event.target===this)closeOverlay()"><section class="sheet filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-title"><div class="filter-head"><h2 id="filter-title">Sort &amp; filter</h2><button class="clear" aria-label="Close filters" onclick="closeOverlay()">×</button></div><h3>Preference</h3><div class="filter-options"><button class="${state.filterType === null ? 'selected' : ''}" onclick="setPreference(null)">All</button><button class="veg-choice ${state.filterType === 'veg' ? 'selected' : ''}" onclick="setPreference('veg')">▣ Veg</button><button class="${state.filterType === 'nonveg' ? 'selected' : ''}" onclick="setPreference('nonveg')">▣ Non-veg</button></div><h3>Price</h3><div class="filter-options"><button class="${state.sortOrder === 'recommended' ? 'selected' : ''}" onclick="setSort('recommended')">Recommended</button><button class="${state.sortOrder === 'low' ? 'selected' : ''}" onclick="setSort('low')">Low → High</button><button class="${state.sortOrder === 'high' ? 'selected' : ''}" onclick="setSort('high')">High → Low</button></div><p class="match-count">✓ ${matches} dishes match your filters</p><div class="filter-actions"><button class="secondary" onclick="resetFilters()">Reset</button><button class="primary" onclick="applyFilters()">Apply</button></div></section></div>`;
